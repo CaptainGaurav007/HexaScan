@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HexaScan — Smart Food Label Auditor & Red-Hexagon Warning Engine</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --card: #1f2630;
+      --border: #30363d;
+      --text: #f0f6fc;
+      --muted: #8b949e;
+      --red: #dc2626;
+      --red-soft: rgba(220, 38, 38, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.14);
+      --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    header {
+      padding: 16px 24px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; }
+    .brand { font-size: 21px; font-weight: 800; letter-spacing: -0.4px; }
+    .brand span { color: #ef4444; }
+    .subtitle { font-size: 12px; color: var(--muted); }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 22px;
+      display: grid;
+      grid-template-columns: 410px 1fr;
+      gap: 22px;
+    }
+    @media (max-width: 960px) { .container { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--blue);
+      margin-bottom: 12px;
+    }
+    .preset-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .chip {
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--blue); }
+    .input-row { display: flex; gap: 8px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    @media (max-width: 640px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } }
+    label { display: block; font-size: 11px; color: var(--muted); margin-top: 8px; margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--blue); }
+    button {
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: none;
+      background: var(--blue);
+      color: #08121e;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button:hover { opacity: 0.92; }
+    button.green { background: var(--green); color: #052e16; }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-weight: 500;
+    }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .error-box {
+      background: var(--red-soft);
+      border: 1px solid var(--red);
+      color: #fecaca;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 12px;
+      display: none;
+    }
+    /* Front-of-Pack Red Hexagons */
+    .hex-strip {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin: 12px 0 16px 0;
+    }
+    .hex-badge {
+      width: 98px;
+      height: 98px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      cursor: help;
+    }
+    .hex-badge svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .hex-text {
+      position: relative;
+      z-index: 2;
+      color: #ffffff;
+      font-weight: 800;
+      line-height: 1.15;
+    }
+    .hex-text small { display: block; font-size: 9px; letter-spacing: 0.6px; opacity: 0.92; }
+    .hex-text strong { display: block; font-size: 13px; margin-top: 2px; }
+    .clean-badge {
+      background: var(--green-soft);
+      border: 1px solid var(--green);
+      color: #a7f3d0;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .top-summary {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .score-pill {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 16px;
+      text-align: center;
+      min-width: 120px;
+    }
+    .score-pill .num { font-size: 28px; font-weight: 800; line-height: 1.1; }
+    .score-pill .sub { font-size: 11px; color: var(--muted); }
+    .grade-A, .grade-B { color: var(--green); border-color: var(--green); }
+    .grade-C { color: var(--amber); border-color: var(--amber); }
+    .grade-D, .grade-F { color: #f87171; border-color: var(--red); }
+
+    .load-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+    @media (max-width: 720px) { .load-grid { grid-template-columns: 1fr; } }
+    .load-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .load-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .tier-tag {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .tier-High { background: var(--red-soft); color: #fca5a5; border: 1px solid var(--red); }
+    .tier-Moderate { background: var(--amber-soft); color: #fde68a; border: 1px solid var(--amber); }
+    .tier-Low { background: var(--green-soft); color: #6ee7b7; border: 1px solid var(--green); }
+
+    .bar-wrap { margin: 8px 0; }
+    .bar-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+    .bar-bg { height: 8px; background: var(--bg); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; }
+
+    .suit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 720px) { .suit-grid { grid-template-columns: 1fr; } }
+    .suit-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      border-left-width: 4px;
+    }
+    .suit-good { border-left-color: var(--green); }
+    .suit-warn { border-left-color: var(--amber); }
+    .suit-danger { border-left-color: var(--red); }
+    .suit-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
+    .suit-status { font-size: 11px; font-weight: 700; text-transform: uppercase; }
+    .suit-good .suit-status { color: var(--green); }
+    .suit-warn .suit-status { color: var(--amber); }
+    .suit-danger .suit-status { color: #f87171; }
+    .suit-card p { font-size: 12px; color: #cbd5e1; }
+
+    .hidden-list { list-style: none; }
+    .hidden-list li {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 6px;
+      font-size: 12.5px;
+    }
+    .hidden-list strong { color: #fde68a; }
+    .swap-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 8px;
+    }
+    .swap-card strong { color: var(--green); display: block; margin-bottom: 4px; }
+    .disclaimer {
+      font-size: 11.5px;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      margin-top: 12px;
+    }
+    details summary {
+      cursor: pointer;
+      font-size: 12.5px;
+      color: var(--green);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand-wrap">
+      <svg width="30" height="30" viewBox="0 0 100 100">
+        <polygon points="50,4 93,27 93,73 50,96 7,73 7,27" fill="#dc2626" stroke="#ffffff" stroke-width="5"/>
+        <text x="50" y="58" text-anchor="middle" fill="#fff" font-size="36" font-weight="900">!</text>
+      </svg>
+      <div>
+        <div class="brand">Hexa<span>Scan</span></div>
+        <div class="subtitle">Front-of-Pack Red-Hexagon Engine • Hidden Ingredient Decoder • Claude Swap Advisor</div>
+      </div>
+    </div>
+    <div class="subtitle">Deterministic WHO/ICMR-NIN math in Python • Zero fake medical predictions</div>
+  </header>
+
+  <div class="container">
+    <!-- Left Column: Inputs -->
+    <div>
+      <div class="card">
+        <h2>1. Quick Demo Presets (Indian & Everyday Labels)</h2>
+        <div class="preset-row">
+          {% for p in presets %}
+          <span class="chip" onclick="loadPreset('{{ p.id }}')">{{ p.name }}</span>
+          {% endfor %}
+        </div>
+
+        <h2 style="margin-top:14px;">2. Live Barcode Lookup (Open Food Facts)</h2>
+        <div id="errorBox" class="error-box"></div>
+        <div class="input-row">
+          <input id="barcodeInput" type="text" placeholder="Enter barcode (e.g. 8901058851229)" />
+          <button class="secondary" onclick="lookupBarcode()">Fetch</button>
+        </div>
+
+        <details style="margin-top:12px;">
+          <summary>📷 Scan Any Packet Photo for $0 via claude.ai</summary>
+          <p style="font-size:12px; color:var(--muted); margin:8px 0;">
+            1) Copy the photo prompt, 2) Upload a photo of any back-of-pack label to free <strong>claude.ai</strong>, 3) Paste the JSON here to auto-fill and audit!
+          </p>
+          <div class="btn-row" style="margin-top:6px;">
+            <button id="copyPhotoBtn" class="secondary" onclick="copyPhotoPrompt()">Copy Photo Prompt</button>
+            <button class="secondary" onclick="window.open('https://claude.ai/new', '_blank')">Open claude.ai ↗</button>
+          </div>
+          <textarea id="photoJsonInput" rows="3" style="margin-top:8px;" placeholder="Paste extracted label JSON from claude.ai here..."></textarea>
+          <button class="green" style="width:100%; margin-top:6px;" onclick="importPhotoJson()">Import & Audit Photo JSON</button>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2>3. Nutrition Panel & Ingredients (Per 100g / 100ml)</h2>
+
+        <label>Product Name</label>
+        <input id="f_name" type="text" />
+
+        <div class="grid-2">
+          <div>
+            <label>Form</label>
+            <select id="f_category">
+              <option value="solid">Solid Food (per 100g)</option>
+              <option value="liquid">Beverage (per 100ml)</option>
+            </select>
+          </div>
+          <div>
+            <label>Serving Size (g or ml)</label>
+            <input id="f_serving" type="number" step="1" />
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div><label>Calories</label><input id="f_cal" type="number" step="0.1" /></div>
+          <div><label>Carbs (g)</label><input id="f_carbs" type="number" step="0.1" /></div>
+          <div><label>Sugar (g)</label><input id="f_sugar" type="number" step="0.1" /></div>
+          <div><label>Fiber (g)</label><input id="f_fiber" type="number" step="0.1" /></div>
+          <div><label>Protein (g)</label><input id="f_protein" type="number" step="0.1" /></div>
+          <div><label>Total Fat (g)</label><input id="f_fat" type="number" step="0.1" /></div>
+          <div><label>Sat. Fat (g)</label><input id="f_satfat" type="number" step="0.1" /></div>
+          <div><label>Sodium (mg)</label><input id="f_sodium" type="number" step="1" /></div>
+        </div>
+
+        <label>Ingredients List (Paste from Packet)</label>
+        <textarea id="f_ingredients" rows="4" placeholder="Paste full ingredients list..."></textarea>
+
+        <div class="btn-row">
+          <button style="flex:1;" onclick="runAudit()">Audit Food Label</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Visual Audit Report -->
+    <div>
+      <div class="card">
+        <div class="top-summary">
+          <div>
+            <h2 style="margin-bottom:4px;">Front-of-Pack Red-Hexagon Audit</h2>
+            <h1 id="r_title" style="font-size:22px; margin-bottom:4px;">Loading...</h1>
+            <p id="r_nova" style="font-size:12.5px; color:var(--muted);"></p>
+          </div>
+          <div id="scoreBox" class="score-pill">
+            <div id="r_score" class="num">--</div>
+            <div id="r_grade" class="sub">Clean-Label Grade</div>
+          </div>
+        </div>
+
+        <div id="hexStrip" class="hex-strip"></div>
+
+        <!-- Glycemic & Sodium Load Cards -->
+        <div class="load-grid">
+          <div class="load-box">
+            <div class="load-header">
+              <strong style="font-size:13.5px;">Glycemic Spike Risk</strong>
+              <span id="r_glycTier" class="tier-tag">--</span>
+            </div>
+            <div class="bar-wrap">
+              <div class="bar-label">
+                <span>Sugar / serving: <strong id="r_sugarServ">0g</strong></span>
+                <span id="r_sugarPct">0% daily cap</span>
+              </div>
+              <div class="bar-bg"><div id="r_sugarBar" class="bar-fill" style="width:0%; background:var(--amber);"></div></div>
+            </div>
+            <p id="r_glycReasons" style="font-size:12px; color:var(--muted); margin-top:6px;"></p>
+          </div>
+
+          <div class="load-box">
+            <div class="load-header">
+              <strong style="font-size:13.5px;">Sodium / BP Load</strong>
+              <span id="r_bpTier" class="tier-tag">--</span>
+            </div>
+            <div class="bar-wrap">
+              <div class="bar-label">
+                <span>Sodium / serving: <strong id="r_sodServ">0mg</strong></span>
+                <span id="r_sodPct">0% of 2000mg cap</span>
+              </div>
+              <div class="bar-bg"><div id="r_sodBar" class="bar-fill" style="width:0%; background:var(--red);"></div></div>
+            </div>
+            <p id="r_bpReasons" style="font-size:12px; color:var(--muted); margin-top:6px;"></p>
+          </div>
+        </div>
+
+        <h2>Who Is This Suitable For? (Non-Diagnostic Screening)</h2>
+        <div id="suitGrid" class="suit-grid"></div>
+        <p id="r_disclaimer" class="disclaimer"></p>
+      </div>
+
+      <div class="card">
+        <h2>What's Hidden Inside the Ingredient List?</h2>
+        <div class="grid-2">
+          <div>
+            <strong style="font-size:12px; color:var(--amber); display:block; margin-bottom:6px;">Hidden Sugars & Fast Starches</strong>
+            <ul id="listSugars" class="hidden-list"></ul>
+          </div>
+          <div>
+            <strong style="font-size:12px; color:#f87171; display:block; margin-bottom:6px;">Hidden Sodium & Industrial Fats</strong>
+            <ul id="listSodiumFat" class="hidden-list"></ul>
+          </div>
+        </div>
+        <strong style="font-size:12px; color:var(--blue); display:block; margin:10px 0 6px 0;">Decoded INS / E-Number Additives</strong>
+        <ul id="listAdditives" class="hidden-list"></ul>
+      </div>
+
+      <div class="card" style="border-color: var(--green);">
+        <h2 style="color:var(--green);">Claude Smarter Swap Advisor (Free Mode $0 or API)</h2>
+        <p style="font-size:12.5px; color:var(--muted); margin-bottom:10px;">
+          Grounded strictly in the verified Python metrics above—get honest marketing-vs-reality insights and practical everyday cleaner swaps.
+        </p>
+        <div class="btn-row" style="margin-top:0; margin-bottom:10px;">
+          <button id="copySwapBtn" class="green" onclick="copySwapPrompt()">1. Copy Grounded Swap Prompt</button>
+          <button class="secondary" onclick="window.open('https://claude.ai/new', '_blank')">2. Open claude.ai ↗</button>
+          <button class="secondary" onclick="runApiSwaps()">Auto-Run (API Mode)</button>
+        </div>
+        <textarea id="swapPasteBox" rows="3" placeholder="3. Paste Claude's JSON swap reply here and click Render Better Swaps..."></textarea>
+        <div class="btn-row" style="margin-top:8px;">
+          <button class="secondary" onclick="renderPastedSwaps()">Render Better Swaps</button>
+        </div>
+
+        <div id="swapOutput" style="display:none; margin-top:14px; border-top:1px solid var(--border); padding-top:12px;">
+          <p style="font-size:13.5px; margin-bottom:8px;"><strong>Verdict:</strong> <span id="sw_verdict"></span></p>
+          <p style="font-size:13px; color:#fde68a; margin-bottom:10px;"><strong>Marketing vs. Reality:</strong> <span id="sw_catch"></span></p>
+          <strong style="font-size:12.5px; color:var(--green);">Cleaner Everyday Alternatives</strong>
+          <div id="sw_list"></div>
+          <p style="font-size:12.5px; color:#cbd5e1; margin-top:10px;"><strong>Smart Pairing Tip:</strong> <span id="sw_pair"></span></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PHOTO_OCR_PROMPT = {{ photo_ocr_prompt | tojson }};
+    let currentAudit = null;
+
+    function showError(msg) {
+      const box = document.getElementById("errorBox");
+      box.textContent = msg;
+      box.style.display = "block";
+    }
+    function clearError() {
+      document.getElementById("errorBox").style.display = "none";
+    }
+
+    function fillForm(p) {
+      document.getElementById("f_name").value = p.name || "";
+      document.getElementById("f_category").value = p.category || "solid";
+      document.getElementById("f_serving").value = p.serving_size ?? 50;
+      document.getElementById("f_cal").value = p.calories_100g ?? 0;
+      document.getElementById("f_carbs").value = p.carbs_100g ?? 0;
+      document.getElementById("f_sugar").value = p.sugar_100g ?? 0;
+      document.getElementById("f_fiber").value = p.fiber_100g ?? 0;
+      document.getElementById("f_protein").value = p.protein_100g ?? 0;
+      document.getElementById("f_fat").value = p.total_fat_100g ?? 0;
+      document.getElementById("f_satfat").value = p.sat_fat_100g ?? 0;
+      document.getElementById("f_sodium").value = p.sodium_mg_100g ?? 0;
+      document.getElementById("f_ingredients").value = p.ingredients || "";
+    }
+
+    async function loadPreset(presetId) {
+      clearError();
+      const res = await fetch(`/api/preset/${presetId}`);
+      const data = await res.json();
+      if (res.ok) {
+        fillForm(data);
+        await runAudit();
+      }
+    }
+
+    async function lookupBarcode() {
+      clearError();
+      const barcode = document.getElementById("barcodeInput").value.trim();
+      if (!barcode) return showError("Enter a barcode number first.");
+      try {
+        const res = await fetch("/api/barcode", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ barcode })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        fillForm(data);
+        await runAudit();
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    async function copyPhotoPrompt() {
+      await navigator.clipboard.writeText(PHOTO_OCR_PROMPT);
+      const btn = document.getElementById("copyPhotoBtn");
+      btn.textContent = "Copied!";
+      setTimeout(() => { btn.textContent = "Copy Photo Prompt"; }, 2000);
+    }
+
+    async function importPhotoJson() {
+      clearError();
+      const raw = document.getElementById("photoJsonInput").value.trim();
+      try {
+        const res = await fetch("/api/import-photo-json", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ raw_text: raw })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        fillForm(data.product);
+        renderAudit(data.audit);
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    async function runAudit() {
+      clearError();
+      const payload = {
+        name: document.getElementById("f_name").value,
+        category: document.getElementById("f_category").value,
+        serving_size: document.getElementById("f_serving").value,
+        calories_100g: document.getElementById("f_cal").value,
+        carbs_100g: document.getElementById("f_carbs").value,
+        sugar_100g: document.getElementById("f_sugar").value,
+        fiber_100g: document.getElementById("f_fiber").value,
+        protein_100g: document.getElementById("f_protein").value,
+        total_fat_100g: document.getElementById("f_fat").value,
+        sat_fat_100g: document.getElementById("f_satfat").value,
+        sodium_mg_100g: document.getElementById("f_sodium").value,
+        ingredients: document.getElementById("f_ingredients").value
+      };
+
+      try {
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        renderAudit(data);
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    function renderAudit(data) {
+      currentAudit = data;
+      document.getElementById("swapOutput").style.display = "none";
+      document.getElementById("swapPasteBox").value = "";
+
+      document.getElementById("r_title").textContent = `${data.name} (${data.serving_size}${data.unit} serving)`;
+      document.getElementById("r_nova").textContent = data.ingredients_scan.nova_label;
+
+      const scoreBox = document.getElementById("scoreBox");
+      scoreBox.className = `score-pill grade-${data.grade}`;
+      document.getElementById("r_score").textContent = `${data.clean_score}`;
+      document.getElementById("r_grade").textContent = `Grade ${data.grade} / 100`;
+
+      // Red Hexagons
+      const hexStrip = document.getElementById("hexStrip");
+      hexStrip.innerHTML = "";
+      if (data.hexagons.length === 0) {
+        hexStrip.innerHTML = '<div class="clean-badge">✅ Zero Red-Hexagon Warnings — Below High Sugar, Salt, & Fat thresholds</div>';
+      } else {
+        data.hexagons.forEach(h => {
+          const div = document.createElement("div");
+          div.className = "hex-badge";
+          div.title = h.detail;
+          div.innerHTML = `
+            <svg viewBox="0 0 100 100">
+              <polygon points="50,3 94,26 94,74 50,97 6,74 6,26" fill="#dc2626" stroke="#ffffff" stroke-width="5"/>
+            </svg>
+            <div class="hex-text"><small>${h.title}</small><strong>${h.nutrient}</strong></div>
+          `;
+          hexStrip.appendChild(div);
+        });
+      }
+
+      // Glycemic & BP loads
+      const gTag = document.getElementById("r_glycTier");
+      gTag.textContent = `${data.glycemic_tier} Risk`;
+      gTag.className = `tier-tag tier-${data.glycemic_tier}`;
+      document.getElementById("r_sugarServ").textContent = `${data.per_serving.sugar_g}g`;
+      document.getElementById("r_sugarPct").textContent = `${data.daily_pct.sugar}% of 25g daily cap`;
+      const sBar = document.getElementById("r_sugarBar");
+      sBar.style.width = `${Math.min(100, data.daily_pct.sugar)}%`;
+      sBar.style.background = data.glycemic_tier === "High" ? "#dc2626" : (data.glycemic_tier === "Moderate" ? "#f59e0b" : "#10b981");
+      document.getElementById("r_glycReasons").textContent = data.glycemic_reasons.join(" • ");
+
+      const bTag = document.getElementById("r_bpTier");
+      bTag.textContent = `${data.bp_tier} Load`;
+      bTag.className = `tier-tag tier-${data.bp_tier}`;
+      document.getElementById("r_sodServ").textContent = `${data.per_serving.sodium_mg}mg`;
+      document.getElementById("r_sodPct").textContent = `${data.daily_pct.sodium}% of 2000mg cap`;
+      const bBar = document.getElementById("r_sodBar");
+      bBar.style.width = `${Math.min(100, data.daily_pct.sodium)}%`;
+      bBar.style.background = data.bp_tier === "High" ? "#dc2626" : (data.bp_tier === "Moderate" ? "#f59e0b" : "#10b981");
+      document.getElementById("r_bpReasons").textContent = data.bp_reasons.join(" • ");
+
+      // Suitability Matrix
+      const suitGrid = document.getElementById("suitGrid");
+      suitGrid.innerHTML = "";
+      data.suitability.forEach(s => {
+        const div = document.createElement("div");
+        div.className = `suit-card suit-${s.tone}`;
+        div.innerHTML = `
+          <div class="suit-head">
+            <strong style="font-size:13px;">${s.profile}</strong>
+            <span class="suit-status">${s.status}</span>
+          </div>
+          <p>${s.reason}</p>
+        `;
+        suitGrid.appendChild(div);
+      });
+      document.getElementById("r_disclaimer").textContent = data.disclaimer;
+
+      // Hidden Ingredients Lists
+      renderHiddenList("listSugars", data.ingredients_scan.hidden_sugars, "No disguised sugar aliases detected.");
+      renderHiddenList(
+        "listSodiumFat",
+        [...data.ingredients_scan.hidden_sodium, ...data.ingredients_scan.fat_refined_flags],
+        "No hidden sodium boosters or industrial fats detected."
+      );
+
+      const addEl = document.getElementById("listAdditives");
+      addEl.innerHTML = "";
+      const adds = data.ingredients_scan.additives;
+      if (adds.length === 0) {
+        addEl.innerHTML = '<li style="color:var(--green);">No INS / E-number industrial additives detected.</li>';
+      } else {
+        adds.forEach(a => {
+          const li = document.createElement("li");
+          li.innerHTML = `<strong>${a.code} — ${a.name}</strong> <span style="color:var(--muted);">(${a.risk} watch):</span> ${a.desc}`;
+          addEl.appendChild(li);
+        });
+      }
+    }
+
+    function renderHiddenList(elId, items, emptyText) {
+      const ul = document.getElementById(elId);
+      ul.innerHTML = "";
+      if (!items || items.length === 0) {
+        ul.innerHTML = `<li style="color:var(--green);">${emptyText}</li>`;
+        return;
+      }
+      items.forEach(item => {
+        const li = document.createElement("li");
+        li.innerHTML = `<strong>${item.name}:</strong> ${item.reason}`;
+        ul.appendChild(li);
+      });
+    }
+
+    async function copySwapPrompt() {
+      if (!currentAudit) return;
+      await navigator.clipboard.writeText(currentAudit.claude_prompt);
+      const btn = document.getElementById("copySwapBtn");
+      btn.textContent = "Copied Prompt!";
+      setTimeout(() => { btn.textContent = "1. Copy Grounded Swap Prompt"; }, 2000);
+    }
+
+    async function renderPastedSwaps() {
+      clearError();
+      const raw = document.getElementById("swapPasteBox").value.trim();
+      try {
+        const res = await fetch("/api/parse-swaps", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ raw_text: raw })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        displaySwaps(data);
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    async function runApiSwaps() {
+      clearError();
+      if (!currentAudit) return;
+      try {
+        const res = await fetch("/api/claude-swaps", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: currentAudit.claude_prompt })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        displaySwaps(data);
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    function displaySwaps(sw) {
+      document.getElementById("swapOutput").style.display = "block";
+      document.getElementById("sw_verdict").textContent = sw.plain_english_verdict || "N/A";
+      document.getElementById("sw_catch").textContent = sw.marketing_vs_reality || "N/A";
+      document.getElementById("sw_pair").textContent = sw.smart_pairing_tip || "N/A";
+
+      const list = document.getElementById("sw_list");
+      list.innerHTML = "";
+      (sw.better_alternatives || []).forEach(alt => {
+        const div = document.createElement("div");
+        div.className = "swap-card";
+        div.innerHTML = `<strong>${alt.swap_name}</strong><p style="font-size:13px;">${alt.why_better}</p><p style="font-size:12px; color:var(--muted); margin-top:4px;">Tip: ${alt.quick_prep_tip}</p>`;
+        list.appendChild(div);
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", () => loadPreset("instant_noodles"));
+  </script>
+</body>
+</html>
